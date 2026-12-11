@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 from quantdeck.broker.base import Broker
+from quantdeck.costs import (
+    CommissionModel,
+    FixedSlippage,
+    FlatCommission,
+    SlippageModel,
+)
 from quantdeck.models import Bar, Fill, Order, OrderSide, Position, RejectedOrder
 
 
@@ -14,6 +20,9 @@ class PaperBroker(Broker):
     * Slippage is ``slippage_bps`` basis points against you: buys fill above
       the open, sells below it.
     * ``commission`` is a flat amount charged per fill (not per share).
+    * For other cost structures pass ``slippage_model`` and/or
+      ``commission_model`` (see :mod:`quantdeck.costs`); they replace
+      ``slippage_bps`` and ``commission`` respectively.
     * A buy that the cash balance cannot cover (notional + commission) is
       rejected, not partially filled.
     * Unless ``allow_short`` is set, a sell larger than the current position
@@ -29,12 +38,18 @@ class PaperBroker(Broker):
         slippage_bps: float = 5.0,
         commission: float = 0.0,
         allow_short: bool = False,
+        slippage_model: SlippageModel | None = None,
+        commission_model: CommissionModel | None = None,
     ) -> None:
         if starting_cash < 0 or slippage_bps < 0 or commission < 0:
             raise ValueError("starting_cash, slippage_bps and commission must be >= 0")
         self._cash = starting_cash
         self.slippage_bps = slippage_bps
         self.commission = commission
+        self.slippage_model: SlippageModel = slippage_model or FixedSlippage(slippage_bps)
+        self.commission_model: CommissionModel = commission_model or FlatCommission(commission)
+        self.total_commission = 0.0
+        self.total_slippage = 0.0
         self.allow_short = allow_short
         self._positions: dict[str, Position] = {}
         self._pending: list[Order] = []
@@ -52,20 +67,24 @@ class PaperBroker(Broker):
                 self._pending.append(order)
                 continue
 
-            slip = bar.open * (self.slippage_bps / 10_000)
+            bps = self.slippage_model.slippage_bps(order.qty, bar)
+            slip = bar.open * (bps / 10_000)
             price = bar.open + slip if order.side == OrderSide.BUY else bar.open - slip
             cost = price * order.qty
+            fee = self.commission_model.commission(order.qty, price)
 
             if order.side == OrderSide.BUY:
-                if cost + self.commission > self._cash:
+                if cost + fee > self._cash:
                     self._reject(order, bar, "insufficient cash")
                     continue
-                self._cash -= cost + self.commission
+                self._cash -= cost + fee
             else:
                 if not self.allow_short and order.qty > self.position_qty(order.symbol) + 1e-9:
                     self._reject(order, bar, "sell exceeds position (shorting disabled)")
                     continue
-                self._cash += cost - self.commission
+                self._cash += cost - fee
+            self.total_commission += fee
+            self.total_slippage += abs(slip) * order.qty
 
             self._apply_fill(order, price)
             fills.append(
@@ -75,7 +94,8 @@ class PaperBroker(Broker):
                     qty=order.qty,
                     price=price,
                     timestamp=bar.timestamp,
-                    commission=self.commission,
+                    commission=fee,
+                    slippage_cost=abs(slip) * order.qty,
                 )
             )
 

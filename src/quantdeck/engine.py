@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from quantdeck.broker.paper import PaperBroker
+from quantdeck.costs import CommissionModel, SlippageModel
 from quantdeck.data.base import DataFeed
 from quantdeck.models import Bar, Fill, Order, RejectedOrder
 from quantdeck.strategy import Strategy
@@ -47,6 +48,8 @@ class BacktestEngine:
         slippage_bps: float = 5.0,
         commission: float = 0.0,
         allow_short: bool = False,
+        slippage_model: SlippageModel | None = None,
+        commission_model: CommissionModel | None = None,
     ) -> None:
         self.strategy = strategy
         self.data_feed = data_feed
@@ -59,6 +62,8 @@ class BacktestEngine:
             slippage_bps=slippage_bps,
             commission=commission,
             allow_short=allow_short,
+            slippage_model=slippage_model,
+            commission_model=commission_model,
         )
         self.equity_curve: list[EquityPoint] = []
         self.fills: list[Fill] = []

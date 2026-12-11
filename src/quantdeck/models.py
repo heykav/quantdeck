@@ -45,6 +45,7 @@ class Fill:
     price: float
     timestamp: datetime
     commission: float = 0.0
+    slippage_cost: float = 0.0  # cash lost to slippage on this fill vs. the bar's open
 
 
 @dataclass
