@@ -323,6 +323,17 @@ is consistent with luck from searching.
   - Deflated Sharpe of the stitched out-of-sample returns.
 - **property** `trial_sharpe_variance`
 
+## `quantdeck.report`
+
+### `def render_tearsheet(curve: collections.abc.Sequence[quantdeck.engine.EquityPoint], fills: collections.abc.Sequence[quantdeck.models.Fill], title: str = 'Backtest tear sheet', periods_per_year: int = 252, benchmark: collections.abc.Sequence[float] | None = None, benchmark_name: str = 'Benchmark', notes: str = '', max_fills: int = 200) -> str`
+
+Return the tear sheet as an HTML string. ``benchmark`` is an equity series
+aligned one-to-one with ``curve`` (e.g. buy-and-hold run through the same engine).
+
+### `def write_tearsheet(path: str | pathlib.Path, curve: collections.abc.Sequence[quantdeck.engine.EquityPoint], fills: collections.abc.Sequence[quantdeck.models.Fill], title: str = 'Backtest tear sheet', periods_per_year: int = 252, benchmark: collections.abc.Sequence[float] | None = None, benchmark_name: str = 'Benchmark', notes: str = '') -> pathlib.Path`
+
+Write :func:`render_tearsheet` output to ``path`` and return the path.
+
 ## `quantdeck.storage`
 
 ### `class Storage(db_path: str | pathlib.Path = 'quantdeck.db') -> None`

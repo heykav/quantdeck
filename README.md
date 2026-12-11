@@ -155,6 +155,18 @@ python examples/walk_forward_btc.py
 
 At the time of writing it prints a mean in-sample Sharpe of 1.28, an out-of-sample Sharpe of 0.73, and a deflated Sharpe of 0.53: the strategy did make money out of sample over 2022 to 2025, but not convincingly more than luck from the parameter search would explain. Run it yourself; the numbers come straight from the committed data.
 
+## HTML tear sheet
+
+Write a single self-contained HTML report (no scripts, no external files, works offline, light and dark mode): equity against an optional benchmark, drawdown, a monthly returns table, the cost breakdown and the fill log.
+
+```bash
+quantdeck backtest examples/sma_crossover.py --symbol SYN --start 2022-01-01 --end 2030-01-01 \
+    --csv examples/data/synthetic.csv --report report.html
+python examples/tearsheet_btc.py   # real BTCUSDT data, buy-and-hold benchmark
+```
+
+From Python: `quantdeck.report.write_tearsheet(path, engine.equity_curve, engine.fills, benchmark=...)`.
+
 ## What this is / is not
 
 **Is:**
