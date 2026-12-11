@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-11)
 
 - New `quantdeck.costs`: `FixedSlippage`, `SqrtImpactSlippage`, `FlatCommission`,
   `PercentCommission`, `PerShareCommission`. `BacktestEngine` and `PaperBroker` accept
