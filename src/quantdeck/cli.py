@@ -115,6 +115,9 @@ def backtest(
         "--periods-per-year",
         help="Bars per year for annualising metrics: 252 for stocks, 365 for crypto.",
     ),
+    report: Path | None = typer.Option(
+        None, "--report", help="Also write a self-contained HTML tear sheet to this file."
+    ),
 ) -> None:
     """Run a backtest for STRATEGY_FILE on Yahoo Finance data, or on --csv data."""
     strategy_cls = _load_strategy(strategy_file)
@@ -171,6 +174,18 @@ def backtest(
     storage.save_run(run_id, engine.fills, equity_curve)
     storage.close()
     console.print(f"[dim]Saved run '{run_id}' to {db}[/dim]")
+
+    if report is not None:
+        from quantdeck.report import write_tearsheet
+
+        write_tearsheet(
+            report,
+            equity_curve,
+            engine.fills,
+            title=f"{strategy_cls.__name__} on {symbol}",
+            periods_per_year=periods_per_year,
+        )
+        console.print(f"Tear sheet written to {report}")
 
 
 if __name__ == "__main__":

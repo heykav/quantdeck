@@ -34,7 +34,7 @@ interface, but no live/paper-trading engine is implemented.
 
 ## `quantdeck.engine`
 
-### `class BacktestEngine(strategy: quantdeck.strategy.Strategy, data_feed: quantdeck.data.base.DataFeed, symbol: str, start: datetime.date | datetime.datetime | str, end: datetime.date | datetime.datetime | str, timeframe: str = '1d', starting_cash: float = 100000.0, slippage_bps: float = 5.0, commission: float = 0.0, allow_short: bool = False) -> None`
+### `class BacktestEngine(strategy: quantdeck.strategy.Strategy, data_feed: quantdeck.data.base.DataFeed, symbol: str, start: datetime.date | datetime.datetime | str, end: datetime.date | datetime.datetime | str, timeframe: str = '1d', starting_cash: float = 100000.0, slippage_bps: float = 5.0, commission: float = 0.0, allow_short: bool = False, slippage_model: quantdeck.costs.SlippageModel | None = None, commission_model: quantdeck.costs.CommissionModel | None = None) -> None`
 
 Event-driven backtest loop.
 
@@ -83,7 +83,7 @@ A market order. ``qty`` is always a positive magnitude; direction is ``side``.
 
 Members: BUY='buy', SELL='sell'
 
-### `class Fill(symbol: str, side: quantdeck.models.OrderSide, qty: float, price: float, timestamp: datetime.datetime, commission: float = 0.0) -> None`
+### `class Fill(symbol: str, side: quantdeck.models.OrderSide, qty: float, price: float, timestamp: datetime.datetime, commission: float = 0.0, slippage_cost: float = 0.0) -> None`
 
 
 ### `class Position(symbol: str, qty: float = 0.0, avg_price: float = 0.0) -> None`
@@ -108,7 +108,7 @@ Executes orders and tracks cash/positions.
 
 ## `quantdeck.broker.paper`
 
-### `class PaperBroker(starting_cash: float = 100000.0, slippage_bps: float = 5.0, commission: float = 0.0, allow_short: bool = False) -> None`
+### `class PaperBroker(starting_cash: float = 100000.0, slippage_bps: float = 5.0, commission: float = 0.0, allow_short: bool = False, slippage_model: quantdeck.costs.SlippageModel | None = None, commission_model: quantdeck.costs.CommissionModel | None = None) -> None`
 
 Simulated broker for backtesting.
 
@@ -119,6 +119,9 @@ Fill rules (all market orders):
 * Slippage is ``slippage_bps`` basis points against you: buys fill above
   the open, sells below it.
 * ``commission`` is a flat amount charged per fill (not per share).
+* For other cost structures pass ``slippage_model`` and/or
+  ``commission_model`` (see :mod:`quantdeck.costs`); they replace
+  ``slippage_bps`` and ``commission`` respectively.
 * A buy that the cash balance cannot cover (notional + commission) is
   rejected, not partially filled.
 * Unless ``allow_short`` is set, a sell larger than the current position
@@ -134,6 +137,50 @@ disappearing silently. Orders still pending when the data ends never fill.
 - **method** `position_qty(self, symbol: str) -> float`
 - **method** `equity(self, mark_prices: dict[str, float]) -> float`
   - Cash plus positions marked at ``mark_prices`` (cost basis if unmarked).
+
+## `quantdeck.costs`
+
+### `class FixedSlippage(bps: float = 5.0) -> None`
+
+The same number of basis points on every fill (the broker's default).
+
+- **method** `slippage_bps(self, qty: float, bar: quantdeck.models.Bar) -> float`
+
+### `class SqrtImpactSlippage(half_spread_bps: float = 2.0, impact_coef: float = 0.1, max_bps: float = 500.0) -> None`
+
+Half the bid-ask spread plus a square-root market-impact term.
+
+``bps = half_spread_bps + impact_coef * 10_000 * sqrt(qty / bar.volume)``
+
+The square-root law (impact grows with the square root of the share of the
+day's volume you trade) is a widely used empirical rule of thumb. With
+``impact_coef=0.1``, trading 1% of a bar's volume costs an extra 100 bps.
+If the bar has no volume, ``max_bps`` is used, so a thin bar never looks free.
+
+- **method** `slippage_bps(self, qty: float, bar: quantdeck.models.Bar) -> float`
+
+### `class FlatCommission(amount: float = 0.0) -> None`
+
+A fixed fee per fill, regardless of size (the broker's default).
+
+- **method** `commission(self, qty: float, price: float) -> float`
+
+### `class PercentCommission(bps: float = 10.0, minimum: float = 0.0) -> None`
+
+A fee in basis points of the traded value, with an optional minimum.
+
+``PercentCommission(bps=10)`` is a 0.1% fee, typical of a crypto taker fee.
+
+- **method** `commission(self, qty: float, price: float) -> float`
+
+### `class PerShareCommission(per_share: float = 0.005, minimum: float = 0.0, max_pct: float | None = None) -> None`
+
+A fee per unit traded, with an optional minimum and a cap as a share of value.
+
+``max_pct`` caps the fee at that fraction of the traded value (e.g. 0.01 for 1%),
+the way several equity brokers price small orders. ``None`` means no cap.
+
+- **method** `commission(self, qty: float, price: float) -> float`
 
 ## `quantdeck.data.base`
 
@@ -211,6 +258,81 @@ Positions still open at the end of the data produce no trade.
 
 ### `class Metrics(total_return_pct: float, cagr_pct: float, sharpe: float, sortino: float, calmar: float, volatility_pct: float, max_drawdown_pct: float, win_rate_pct: float, profit_factor: float, num_trades: int) -> None`
 
+
+## `quantdeck.validation`
+
+### `def train_test_split(n: int, test_fraction: float = 0.3) -> quantdeck.validation.Split`
+
+Chronological split: the first part trains, the last ``test_fraction`` tests.
+
+Never shuffles: in time series, shuffling leaks the future into training.
+
+### `def walk_forward_splits(n: int, train_size: int, test_size: int, step: int | None = None, anchored: bool = False) -> list[quantdeck.validation.Split]`
+
+Rolling (or anchored) train/test windows that never overlap and move forward.
+
+Each test window starts right where its train window ends. ``step`` defaults to
+``test_size`` so the test windows tile the data without overlap. With
+``anchored=True`` every train window starts at 0 and grows.
+
+### `def walk_forward(bars: list[quantdeck.models.Bar], strategy_factory: collections.abc.Callable[..., quantdeck.strategy.Strategy], grid: collections.abc.Sequence[collections.abc.Mapping[str, typing.Any]], train_size: int, test_size: int, warmup: int = 0, anchored: bool = False, **engine_kwargs: Any) -> quantdeck.validation.WalkForwardResult`
+
+Pick the best parameters (by in-sample Sharpe) on each train window, score on the next.
+
+``strategy_factory(**params)`` must return a fresh strategy. ``warmup`` extra
+bars before each test window are fed to the strategy so indicators are ready;
+they only contain past prices (no look-ahead) and are not scored, but a
+position opened during warm-up is carried into the test window, as it would
+be in live trading. ``engine_kwargs`` go to :class:`BacktestEngine`
+(``starting_cash``, ``slippage_model``, ...).
+
+### `def param_grid(**options: collections.abc.Iterable[typing.Any]) -> list[dict[str, typing.Any]]`
+
+Every combination: ``param_grid(fast=[5, 10], slow=[30, 50])`` gives 4 dicts.
+
+### `def probabilistic_sharpe_ratio(sharpe: float, n_obs: int, skew: float = 0.0, kurtosis: float = 3.0, benchmark_sharpe: float = 0.0) -> float`
+
+Probability that the true per-period Sharpe exceeds ``benchmark_sharpe``.
+
+``kurtosis`` is the raw (non-excess) kurtosis: 3 for normal returns. Fat tails
+and negative skew both lower the result.
+
+### `def expected_max_sharpe(n_trials: int, sharpe_variance: float) -> float`
+
+Sharpe ratio the best of ``n_trials`` skill-less strategies is expected to reach.
+
+``sharpe_variance`` is the variance of the per-period Sharpe ratios across the
+trials. With one trial the answer is 0.
+
+### `def deflated_sharpe_ratio(returns: collections.abc.Sequence[float], n_trials: int, sharpe_variance: float) -> float`
+
+Deflated Sharpe ratio of the selected strategy's per-period ``returns``.
+
+It is the probabilistic Sharpe ratio measured against the Sharpe the luckiest
+of ``n_trials`` worthless strategies would be expected to show. Read it as a
+probability: above 0.95 is the usual bar; near 0.5 or below means the result
+is consistent with luck from searching.
+
+### `class WalkForwardResult(windows: list[quantdeck.validation.WindowResult], n_trials: int, trial_sharpes: list[float]) -> None`
+
+- **property** `oos_returns`
+  - All out-of-sample per-period returns, stitched in time order.
+- **property** `mean_train_sharpe`
+- **property** `oos_sharpe`
+- **property** `deflated_sharpe`
+  - Deflated Sharpe of the stitched out-of-sample returns.
+- **property** `trial_sharpe_variance`
+
+## `quantdeck.report`
+
+### `def render_tearsheet(curve: collections.abc.Sequence[quantdeck.engine.EquityPoint], fills: collections.abc.Sequence[quantdeck.models.Fill], title: str = 'Backtest tear sheet', periods_per_year: int = 252, benchmark: collections.abc.Sequence[float] | None = None, benchmark_name: str = 'Benchmark', notes: str = '', max_fills: int = 200) -> str`
+
+Return the tear sheet as an HTML string. ``benchmark`` is an equity series
+aligned one-to-one with ``curve`` (e.g. buy-and-hold run through the same engine).
+
+### `def write_tearsheet(path: str | pathlib.Path, curve: collections.abc.Sequence[quantdeck.engine.EquityPoint], fills: collections.abc.Sequence[quantdeck.models.Fill], title: str = 'Backtest tear sheet', periods_per_year: int = 252, benchmark: collections.abc.Sequence[float] | None = None, benchmark_name: str = 'Benchmark', notes: str = '') -> pathlib.Path`
+
+Write :func:`render_tearsheet` output to ``path`` and return the path.
 
 ## `quantdeck.storage`
 

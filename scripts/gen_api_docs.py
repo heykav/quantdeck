@@ -21,10 +21,34 @@ API: list[tuple[str, list[str]]] = [
     ("quantdeck.models", ["Bar", "Order", "OrderSide", "Fill", "Position", "RejectedOrder"]),
     ("quantdeck.broker.base", ["Broker"]),
     ("quantdeck.broker.paper", ["PaperBroker"]),
+    (
+        "quantdeck.costs",
+        [
+            "FixedSlippage",
+            "SqrtImpactSlippage",
+            "FlatCommission",
+            "PercentCommission",
+            "PerShareCommission",
+        ],
+    ),
     ("quantdeck.data.base", ["DataFeed"]),
     ("quantdeck.data.csv_feed", ["CSVDataFeed"]),
     ("quantdeck.data.yfinance_feed", ["YFinanceFeed"]),
     ("quantdeck.metrics", ["compute_metrics", "compute_trade_pnls", "Metrics"]),
+    (
+        "quantdeck.validation",
+        [
+            "train_test_split",
+            "walk_forward_splits",
+            "walk_forward",
+            "param_grid",
+            "probabilistic_sharpe_ratio",
+            "expected_max_sharpe",
+            "deflated_sharpe_ratio",
+            "WalkForwardResult",
+        ],
+    ),
+    ("quantdeck.report", ["render_tearsheet", "write_tearsheet"]),
     ("quantdeck.storage", ["Storage"]),
 ]
 

@@ -116,6 +116,57 @@ feed = BinanceFeed(cache_dir=".quantdeck_cache")   # plug into BacktestEngine(da
 
 The data helper uses only the standard library and Binance's read-only `data-api.binance.vision` host. Check [Binance's terms](https://www.binance.com/en/terms) before building on the data. Stooq's CSV download now sits behind a captcha and an API key, so it is not used.
 
+## Trading costs and slippage
+
+By default every fill pays a fixed slippage (`slippage_bps`, 5 bps) and a flat commission (`commission`, 0). For something closer to a real market, pass cost models from `quantdeck.costs`:
+
+```python
+from quantdeck.costs import PercentCommission, SqrtImpactSlippage
+engine = BacktestEngine(
+    ...,
+    slippage_model=SqrtImpactSlippage(half_spread_bps=2, impact_coef=0.1),  # spread + impact
+    commission_model=PercentCommission(bps=10, minimum=0),                  # 0.1% of value
+)
+```
+
+| Model | What it charges |
+|---|---|
+| `FixedSlippage(bps)` | The same bps against you on every fill (the default). |
+| `SqrtImpactSlippage(half_spread_bps, impact_coef, max_bps)` | Half the spread plus `impact_coef * sqrt(qty / bar volume)`: bigger orders relative to volume cost more. Capped at `max_bps`; a zero-volume bar pays the cap. |
+| `FlatCommission(amount)` | A fixed fee per fill (the default, 0). |
+| `PercentCommission(bps, minimum)` | A share of traded value, e.g. a 0.1% exchange fee. |
+| `PerShareCommission(per_share, minimum, max_pct)` | A fee per unit, with an optional minimum and a cap as a share of value. |
+
+Every `Fill` records its `commission` and `slippage_cost`, and the broker keeps running totals (`engine.broker.total_commission`, `engine.broker.total_slippage`). These are simple, transparent approximations, not a model of any real order book.
+
+## Overfitting checks
+
+Trying many settings and keeping the best one makes almost any strategy look good. `quantdeck.validation` gives three standard defences:
+
+- `train_test_split(n, test_fraction)`: a chronological hold-out (never shuffled).
+- `walk_forward(...)`: on each past window, pick the parameters with the best Sharpe; trade them unchanged on the next window; stitch the out-of-sample pieces together. `walk_forward_splits` gives just the index windows (rolling or anchored).
+- `deflated_sharpe_ratio(returns, n_trials, sharpe_variance)`: the probability that the true Sharpe is above zero once you allow for how many settings were tried (Bailey and Lopez de Prado, 2014). `probabilistic_sharpe_ratio` and `expected_max_sharpe` are exposed too. Above 0.95 is the usual bar.
+
+A worked example on the real BTCUSDT data, with a 0.1% fee and square-root impact slippage, tries 16 SMA pairs per one-year window and trades the winner for the next six months:
+
+```bash
+python examples/walk_forward_btc.py
+```
+
+At the time of writing it prints a mean in-sample Sharpe of 1.28, an out-of-sample Sharpe of 0.73, and a deflated Sharpe of 0.53: the strategy did make money out of sample over 2022 to 2025, but not convincingly more than luck from the parameter search would explain. Run it yourself; the numbers come straight from the committed data.
+
+## HTML tear sheet
+
+Write a single self-contained HTML report (no scripts, no external files, works offline, light and dark mode): equity against an optional benchmark, drawdown, a monthly returns table, the cost breakdown and the fill log.
+
+```bash
+quantdeck backtest examples/sma_crossover.py --symbol SYN --start 2022-01-01 --end 2030-01-01 \
+    --csv examples/data/synthetic.csv --report report.html
+python examples/tearsheet_btc.py   # real BTCUSDT data, buy-and-hold benchmark
+```
+
+From Python: `quantdeck.report.write_tearsheet(path, engine.equity_curve, engine.fills, benchmark=...)`.
+
 ## What this is / is not
 
 **Is:**
@@ -125,10 +176,10 @@ The data helper uses only the standard library and Binance's read-only `data-api
 
 **Is not:**
 - **Not a live or paper-trading system.** No live engine or broker integration exists in this repository. `Strategy` only talks to a small engine interface, so a live engine could be written, but that has not been done or tested. Alpaca support is a roadmap idea, not a feature.
-- Not a portfolio, multi-asset, limit/stop-order or intraday-microstructure simulator. There is no partial fill, market impact, borrow cost, margin, dividend or split handling beyond what the data feed provides (`YFinanceFeed` uses split/dividend-adjusted prices).
+- Not a portfolio, multi-asset, limit/stop-order or intraday-microstructure simulator. There is no partial fill, borrow cost, margin, dividend or split handling beyond what the data feed provides (`YFinanceFeed` uses split/dividend-adjusted prices).
 - Not evidence that a strategy will make money. Backtests overfit easily; results on synthetic data mean nothing. Not financial advice.
 
-Behaviours worth knowing: a buy you cannot afford at the fill price is rejected (see `engine.rejected_orders`); sells beyond your position are rejected unless `allow_short=True`; orders placed on the last bar never fill; commission is a flat amount per fill.
+Behaviours worth knowing: a buy you cannot afford at the fill price is rejected (see `engine.rejected_orders`); sells beyond your position are rejected unless `allow_short=True`; orders placed on the last bar never fill; commission is a flat amount per fill unless you pass a `commission_model`.
 
 ## Live demo
 
