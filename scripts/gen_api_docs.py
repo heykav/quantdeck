@@ -48,6 +48,7 @@ API: list[tuple[str, list[str]]] = [
             "WalkForwardResult",
         ],
     ),
+    ("quantdeck.report", ["render_tearsheet", "write_tearsheet"]),
     ("quantdeck.storage", ["Storage"]),
 ]
 

@@ -11,6 +11,9 @@
   walk-forward splits, a walk-forward parameter-selection runner, probabilistic Sharpe,
   expected maximum Sharpe, and the deflated Sharpe ratio.
 - New example `examples/walk_forward_btc.py` on real Binance BTCUSDT daily candles.
+- New `quantdeck.report`: self-contained HTML tear sheet (equity vs benchmark, drawdown,
+  monthly returns, costs, fills); `quantdeck backtest --report file.html`;
+  `examples/tearsheet_btc.py`.
 - Packaging: PyPI classifiers, keywords and project links; explicit sdist file list.
 
 ## 0.1.0
