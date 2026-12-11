@@ -1,3 +1,22 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/hud/strip.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/hud/strip-light.svg">
+  <img src=".github/hud/strip.svg" width="100%" alt="quantdeck header, part of github.com/heykav">
+</picture>
+
+<p>
+<a href="https://heykav.github.io/quantdeck/"><img src="https://img.shields.io/badge/live-demo-00e5ff?style=for-the-badge&labelColor=05060d" alt="live: demo" /></a>
+<a href="https://github.com/heykav/quantdeck"><img src="https://img.shields.io/badge/built%20with-Python-ff2bd6?style=for-the-badge&labelColor=05060d&logo=python" alt="built with: Python" /></a>
+<a href="https://github.com/heykav/quantdeck/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-see%20LICENSE-7cff6b?style=for-the-badge&labelColor=05060d" alt="license: see LICENSE" /></a>
+<a href="https://github.com/heykav"><img src="https://img.shields.io/badge/more-heykav-e8f1ff?style=for-the-badge&labelColor=05060d" alt="more: heykav" /></a>
+</p>
+
+<sub><a href="#quickstart-offline-about-a-minute">Quickstart (offline, about a minute)</a> · <a href="#real-market-data-quickstart-no-api-key">Real market data quickstart (no API key)</a> · <a href="#what-this-is--is-not">What this is / is not</a> · <a href="#live-demo">Live demo</a> · <a href="#what-is-this-actually">What is this, actually?</a> · <a href="#prerequisites">Prerequisites</a> · <a href="#installation">Installation</a></sub>
+
+</div>
+
 # QuantDeck
 
 <p align="center">
