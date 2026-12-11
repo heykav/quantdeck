@@ -17,6 +17,13 @@ A small, event-driven backtesting framework for single-symbol trading strategies
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-161715?style=for-the-badge&labelColor=090A09" alt="View the MIT license"></a>
 </p>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/showreel.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/showreel-light.svg">
+  <img src="docs/img/showreel.svg" width="100%" alt="An animated terminal that walks through quantdeck's pipeline stage by stage, beside an animated sketch of what it does. Decorative, not output.">
+</picture>
+
+
 ## Quickstart (offline, about a minute)
 
 ```bash
